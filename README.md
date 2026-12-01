@@ -2,7 +2,7 @@
 
 FixIt Pro connects customers who need home maintenance with verified service providers. It is a single Flutter project with two entry points: a mobile app (Android, iOS-ready) for customers and providers, and a Flutter Web dashboard for administrators. Both share one Firebase backend.
 
-> **Status:** Phase 1 – Project setup and architecture (in progress).
+> **Status:** Phase 1 complete · Phase 2 – Firebase configuration (in progress).
 > This README describes the planned system. Features are marked complete only after they have been implemented and tested.
 
 **Team:** FixIt Developers (2 students) · BSIT 6-A · Department of Computer Sciences, Bahria University, Lahore Campus
@@ -23,10 +23,10 @@ FixIt Pro connects customers who need home maintenance with verified service pro
 
 ## Architecture
 
-One Flutter project (`app/`) produces two separate products:
+One Flutter project (`apps/fixit_pro/`) produces two separate products:
 
 ```
-                    app/  (Flutter project: fixit_pro)
+             apps/fixit_pro/  (Flutter project: fixit_pro)
         ┌───────────────────────┴───────────────────────┐
 lib/main_mobile.dart                            lib/main_admin.dart
  Mobile app (Android / iOS)                      Admin dashboard (Web)
@@ -56,7 +56,8 @@ lib/main_mobile.dart                            lib/main_admin.dart
 
 ```
 fixit-pro/
-├── app/                         # Flutter project (package name: fixit_pro)
+├── apps/
+│   └── fixit_pro/               # Flutter project (package name: fixit_pro)
 │   ├── android/  ios/  web/
 │   ├── lib/
 │   │   ├── main_mobile.dart     # Mobile entry point
@@ -64,7 +65,7 @@ fixit-pro/
 │   │   ├── core/                # Shared by both apps
 │   │   │   ├── theme/           # app_colors.dart, app_theme.dart
 │   │   │   ├── models/          # Booking, Quotation, UserRole...   [Phase 3+]
-│   │   │   ├── services/        # Firebase wrappers                 [Phase 2+]
+│   │   │   ├── firebase/        # firebase_bootstrap.dart (init + emulators)
 │   │   │   └── widgets/         # Shared buttons, cards, badges
 │   │   ├── mobile/              # Customer + provider app only
 │   │   │   ├── mobile_app.dart
@@ -74,11 +75,13 @@ fixit-pro/
 │   │       └── features/<feature>/{data,application,presentation}/
 │   ├── test/
 │   └── pubspec.yaml
-├── functions/                   # Firebase Cloud Functions (TypeScript)   [Phase 2]
+├── functions/                   # Firebase Cloud Functions (TypeScript)
 ├── docs/                        # SRS, diagrams, test reports
-├── firebase.json                # Firebase config                          [Phase 2]
-├── firestore.rules              # Firestore security rules                 [Phase 2]
-├── storage.rules                # Storage security rules                   [Phase 2]
+├── firebase.json                # Firebase config
+├── .firebaserc                  # Firebase project alias (fixit-pro-dev)
+├── firestore.rules              # Firestore security rules
+├── firestore.indexes.json       # Composite indexes
+├── storage.rules                # Storage security rules
 ├── .gitignore
 └── README.md
 ```
@@ -108,11 +111,14 @@ flutter doctor -v
 
 ## Running the Apps
 
-All commands run from the `app/` folder.
+Flutter commands run from the `apps/fixit_pro/` folder. Firebase and Git commands run from the repository root.
 
 ```bash
-cd app
+cd apps/fixit_pro
 flutter pub get
+
+# Start the Firebase emulators first (separate terminal, repo root):
+#   firebase emulators:start
 
 # Mobile app (start an Android emulator first)
 flutter run -t lib/main_mobile.dart
@@ -134,12 +140,49 @@ flutter build web -t lib/main_admin.dart      # Admin dashboard
 
 ## Firebase Setup
 
-To be documented in Phase 2. Development will use the **Firebase Emulator Suite** first.
+- **Project:** `fixit-pro-dev` · Firestore location `asia-south1` · Functions region `asia-south1`
+- **Plan:** Spark (free). Storage buckets and Functions deployment need the Blaze plan, so development uses the **Firebase Emulator Suite**.
+- **Debug builds connect to the emulators automatically** (see `lib/core/firebase/firebase_bootstrap.dart`). Use `--dart-define=USE_EMULATORS=false` to point a debug build at the real project. Release builds always use the real project.
+- **Security rules** currently deny all access. Rules are opened per feature, never globally.
+
+### First-time setup for a team member
+
+```bash
+npm install -g firebase-tools
+firebase login                                 # account must be added to the Firebase project
+dart pub global activate flutterfire_cli
+cd functions && npm install && npm run build && cd ..
+```
+
+Add `C:\Users\<you>\AppData\Local\Pub\Cache\bin` to PATH for the `flutterfire` command, and make sure `java -version` works (the Firestore and Storage emulators need Java).
+
+### Daily development
+
+```bash
+# Terminal 1 (repo root): compile functions on every save
+cd functions && npm run build:watch
+
+# Terminal 2 (repo root): start emulators, UI at http://127.0.0.1:4000
+firebase emulators:start
+
+# Terminal 3: run an app (see "Running the Apps")
+```
+
+| Emulator | Port |
+|---|---|
+| Authentication | 9099 |
+| Firestore | 8080 |
+| Storage | 9199 |
+| Functions | 5001 |
+| Hosting | 5000 |
+| Emulator UI | 4000 |
+
+The Android emulator reaches these at `10.0.2.2`; Chrome uses `127.0.0.1`.
 
 ## Testing
 
 ```bash
-cd app
+cd apps/fixit_pro
 flutter analyze
 flutter test
 ```

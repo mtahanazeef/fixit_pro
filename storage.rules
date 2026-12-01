@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// FixIt Pro – Storage rules (Phase 2: deny everything).
+// Real per-user rules for profile images, booking photos and
+// verification documents are added in later phases.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
