@@ -1,11 +1,32 @@
 rules_version = '2';
 
-// FixIt Pro – Firestore rules (Phase 2: deny everything).
-// Access is opened collection by collection as each feature is built,
-// starting with users/{uid} in Phase 3. Never use "allow read, write: if true".
-
+// FixIt Pro – Firestore rules.
+// Default is deny. Each feature opens only the access it needs.
+// The role comes from the Auth custom claim `role`, which only Cloud
+// Functions can set, so a user cannot grant themselves a role.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.get('role', '') == 'admin';
+    }
+
+    // Created only by the registerAccount function. Clients cannot create
+    // or delete users. Profile editing is opened in Phase 4.
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Everything else stays closed until its feature is built.
     match /{document=**} {
       allow read, write: if false;
     }

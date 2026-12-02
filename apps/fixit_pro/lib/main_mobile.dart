@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/firebase/firebase_bootstrap.dart';
@@ -10,5 +11,5 @@ import 'mobile/mobile_app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await FirebaseBootstrap.initialize();
-  runApp(const MobileApp());
+  runApp(const ProviderScope(child: MobileApp()));
 }

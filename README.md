@@ -2,7 +2,7 @@
 
 FixIt Pro connects customers who need home maintenance with verified service providers. It is a single Flutter project with two entry points: a mobile app (Android, iOS-ready) for customers and providers, and a Flutter Web dashboard for administrators. Both share one Firebase backend.
 
-> **Status:** Phase 1 complete · Phase 2 – Firebase configuration (in progress).
+> **Status:** Phases 1–2 complete · Phase 3 – Authentication (in progress).
 > This README describes the planned system. Features are marked complete only after they have been implemented and tested.
 
 **Team:** FixIt Developers (2 students) · BSIT 6-A · Department of Computer Sciences, Bahria University, Lahore Campus
@@ -38,7 +38,7 @@ lib/main_mobile.dart                            lib/main_admin.dart
 ┌─────────────────────────────────────────────────────────┐
 │                     Firebase project                     │
 │  Auth (roles via custom claims) · Firestore · Storage    │
-│  Cloud Functions (TypeScript) · Cloud Messaging · Hosting│
+│  Cloud Functions (Python) · Cloud Messaging · Hosting│
 │  Functions handle: bookings, quotations, verification,   │
 │  reviews, notifications, admin actions, FixIt AI proxy   │
 └─────────────────────────────────────────────────────────┘
@@ -75,7 +75,8 @@ fixit-pro/
 │   │       └── features/<feature>/{data,application,presentation}/
 │   ├── test/
 │   └── pubspec.yaml
-├── functions/                   # Firebase Cloud Functions (TypeScript)
+├── functions/                   # Firebase Cloud Functions (Python)
+├── rules-tests/                 # Firestore security-rules tests
 ├── docs/                        # SRS, diagrams, test reports
 ├── firebase.json                # Firebase config
 ├── .firebaserc                  # Firebase project alias (fixit-pro-dev)
@@ -96,7 +97,8 @@ fixit-pro/
 - Android Studio with the Flutter plugin, Android SDK, and an emulator or USB-debugging device
 - Google Chrome (for the admin dashboard)
 - Git
-- Node.js LTS + npm (for Firebase CLI and Cloud Functions)
+- Node.js LTS + npm (for the Firebase CLI and rules tests)
+- Python 3.13 (for Cloud Functions)
 - Firebase CLI (`npm install -g firebase-tools`)
 - FlutterFire CLI (`dart pub global activate flutterfire_cli`)
 - iOS builds only: a Mac with Xcode
@@ -151,7 +153,10 @@ flutter build web -t lib/main_admin.dart      # Admin dashboard
 npm install -g firebase-tools
 firebase login                                 # account must be added to the Firebase project
 dart pub global activate flutterfire_cli
-cd functions && npm install && npm run build && cd ..
+cd functions
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+cd ..
 ```
 
 Add `C:\Users\<you>\AppData\Local\Pub\Cache\bin` to PATH for the `flutterfire` command, and make sure `java -version` works (the Firestore and Storage emulators need Java).
@@ -159,13 +164,11 @@ Add `C:\Users\<you>\AppData\Local\Pub\Cache\bin` to PATH for the `flutterfire` c
 ### Daily development
 
 ```bash
-# Terminal 1 (repo root): compile functions on every save
-cd functions && npm run build:watch
-
-# Terminal 2 (repo root): start emulators, UI at http://127.0.0.1:4000
+# Terminal 1 (repo root): start emulators, UI at http://127.0.0.1:4000
+# (functions reload automatically when you save a .py file)
 firebase emulators:start
 
-# Terminal 3: run an app (see "Running the Apps")
+# Terminal 2: run an app (see "Running the Apps")
 ```
 
 | Emulator | Port |
@@ -179,12 +182,28 @@ firebase emulators:start
 
 The Android emulator reaches these at `10.0.2.2`; Chrome uses `127.0.0.1`.
 
+## Authentication
+
+- **Registration** goes through the `register_account` Cloud Function (`functions/main.py`). It validates the input, creates the Auth user, writes `users/{uid}` (and `providers/{uid}` with `verificationStatus: pending` for providers) and sets the `role` custom claim. If any step fails, everything is rolled back.
+- **Roles** are only `customer` or `provider` from the public sign-up form. The function rejects any other value, so nobody can register as an admin. Admin accounts are created by a trusted backend process (added in Phase 12).
+- **The app reads the role from the ID token claim**, never from a value the user can edit.
+- **Email verification** is required before a user reaches their home screen. With the emulators, no email is sent: the verification link is printed in the `firebase emulators:start` terminal.
+- **Navigation guard:** `lib/mobile/router/auth_redirect.dart` decides where each user may be (it is unit tested). It improves the experience only; security is enforced by Firestore rules and Cloud Functions.
+- **Known gap:** the registration endpoint has no abuse protection yet. App Check and rate limiting are planned for Phase 15.
+
 ## Testing
 
 ```bash
-cd apps/fixit_pro
+# Flutter (from apps/fixit_pro)
 flutter analyze
 flutter test
+
+# Cloud Functions tests (from functions)
+.\venv\Scripts\python.exe -m pytest
+
+# Firestore security rules (repo root; needs Java)
+cd rules-tests && npm install && cd ..
+firebase emulators:exec --only firestore "npm test --prefix rules-tests"
 ```
 
 Full test plan to be documented in Phase 15: unit, widget, integration, security rules (Emulator), booking workflow, and AI response validation.
