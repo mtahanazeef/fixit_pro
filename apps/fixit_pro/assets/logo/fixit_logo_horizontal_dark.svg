@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2500" height="760" viewBox="0 0 2500 760">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A4AB8"/><stop offset="1" stop-color="#051A4E"/></linearGradient>
+<linearGradient id="hg" gradientUnits="userSpaceOnUse" x1="150" y1="150" x2="870" y2="750"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D6E6FF"/></linearGradient>
+<linearGradient id="sg" gradientUnits="userSpaceOnUse" x1="140" y1="900" x2="920" y2="430"><stop offset="0" stop-color="#2EE6FF"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+<linearGradient id="pg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0A63E0"/><stop offset="1" stop-color="#12B5FF"/></linearGradient>
+<linearGradient id="pgd" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#12C8FF"/><stop offset="1" stop-color="#1E7BFF"/></linearGradient>
+<mask id="jaw" maskUnits="userSpaceOnUse" x="-400" y="-400" width="800" height="800"><rect x="-400" y="-400" width="800" height="800" fill="#fff"/><rect x="-42" y="-260" width="84" height="130" fill="#000"/></mask>
+<filter id="glow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="22"/></filter>
+<linearGradient id="bgd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#05154A"/><stop offset="1" stop-color="#020B2E"/></linearGradient></defs>
+<rect width="2500" height="760" fill="url(#bgd)"/><g transform="translate(70 70) scale(0.62)"><rect width="1024" height="1024" rx="230" fill="url(#bg)"/><rect x="14" y="14" width="996" height="996" rx="216" fill="none" stroke="#1FA9FF" stroke-width="22"/>
+<polyline points="150,470 500,160 870,470" fill="none" stroke="url(#hg)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="235,430 235,745" fill="none" stroke="url(#hg)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="705,300 705,215 785,215 785,365" fill="none" stroke="url(#hg)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="462" y="300" width="38" height="38" rx="7" fill="url(#hg)"/>
+<rect x="512" y="300" width="38" height="38" rx="7" fill="url(#hg)"/>
+<rect x="462" y="350" width="38" height="38" rx="7" fill="url(#hg)"/>
+<rect x="512" y="350" width="38" height="38" rx="7" fill="url(#hg)"/>
+<path d="M125 790 C290 965 700 905 865 650 C930 550 945 480 905 405 C915 565 780 745 565 795 C400 832 235 820 125 790 Z" fill="url(#sg)"/>
+<path d="M450 935 L362.9 650.7 A156 156 0 1 1 634.4 701.7 Z" fill="#FFFFFF"/>
+<g transform="translate(507 612) rotate(45) scale(0.7)"><rect x="-38" y="-130" width="76" height="300" rx="38" fill="#0B2C78"/><circle cx="0" cy="-130" r="95" fill="#0B2C78" mask="url(#jaw)"/></g></g><rect x="800" y="190" width="6" height="380" fill="#2D6BE0"/><text x="880" y="510" font-family="DM Sans" font-weight="800" font-size="330" fill="#FFFFFF" letter-spacing="-6">FixIt <tspan fill="url(#pgd)">Pro</tspan></text>
+</svg>

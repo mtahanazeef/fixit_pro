@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/fixit_logo.dart';
+
 /// Shown briefly while the app finds out whether someone is signed in.
 /// The router replaces it automatically as soon as that is known.
 class SplashScreen extends StatelessWidget {
@@ -13,11 +15,7 @@ class SplashScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.home_repair_service,
-              size: 72,
-              color: theme.colorScheme.primary,
-            ),
+            const FixItLogo(size: 112),
             const SizedBox(height: 16),
             Text('FixIt Pro', style: theme.textTheme.headlineMedium),
             const SizedBox(height: 24),

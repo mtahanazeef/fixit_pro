@@ -6,6 +6,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../firebase_options.dart';
+import 'app_check_setup.dart';
 
 /// Region where FixIt Pro's Cloud Functions will run (closest to Pakistan).
 /// Always call functions through [FirebaseBootstrap.functions] so the region
@@ -30,6 +31,9 @@ abstract final class FirebaseBootstrap {
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
+    // Does nothing unless started with --dart-define=APP_CHECK=true.
+    await activateAppCheck(usingEmulators: useEmulators);
+
     if (useEmulators) {
       await _connectToEmulators();
     }
@@ -41,10 +45,15 @@ abstract final class FirebaseBootstrap {
     );
   }
 
+  /// Override with `--dart-define=EMULATOR_HOST=<address>` when needed.
+  /// With a physical phone on USB, run `adb reverse` for each emulator port
+  /// and pass EMULATOR_HOST=127.0.0.1 (see README_PHONE.md).
+  static const String _hostOverride = String.fromEnvironment('EMULATOR_HOST');
+
   /// The Android emulator reaches your PC through the special address
   /// 10.0.2.2. Web and the iOS simulator use 127.0.0.1.
-  /// A physical phone would need your PC's Wi-Fi IP address instead.
   static String get _emulatorHost {
+    if (_hostOverride.isNotEmpty) return _hostOverride;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return '10.0.2.2';
     }

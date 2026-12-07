@@ -2,7 +2,6 @@
     <!-- The INTERNET permission is required for development in Android as it
          lets the Flutter tool talk to the app (hot reload, breakpoints). -->
     <uses-permission android:name="android.permission.INTERNET"/>
-
     <!-- DEBUG BUILDS ONLY: allow plain HTTP so the app can reach the local
          Firebase Emulator Suite at 10.0.2.2. Release builds don't use this
          file, so production traffic stays HTTPS-only. -->

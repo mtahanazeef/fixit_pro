@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/widgets/fixit_logo.dart';
+
 /// Shared layout for every auth screen: centered, scrollable, readable on
 /// phones and wide screens, with the FixIt Pro mark on top.
 class AuthScaffold extends StatelessWidget {
@@ -27,11 +29,7 @@ class AuthScaffold extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.home_repair_service,
-                    size: 56,
-                    color: theme.colorScheme.primary,
-                  ),
+                  const Center(child: FixItLogo(size: 80)),
                   const SizedBox(height: 16),
                   Text(
                     title,

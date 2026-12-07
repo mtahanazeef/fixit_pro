@@ -5,14 +5,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fixit_pro/admin/admin_app.dart';
 import 'package:fixit_pro/core/auth/auth_providers.dart';
 import 'package:fixit_pro/core/auth/auth_session.dart';
+import 'package:fixit_pro/core/bookings/booking.dart';
+import 'package:fixit_pro/core/bookings/booking_providers.dart';
 import 'package:fixit_pro/core/models/user_role.dart';
+import 'package:fixit_pro/core/profile/profile_providers.dart';
+import 'package:fixit_pro/core/profile/user_profile.dart';
+import 'package:fixit_pro/core/provider_profile/provider_profile.dart';
+import 'package:fixit_pro/core/provider_profile/provider_providers.dart';
+import 'package:fixit_pro/core/provider_profile/service_category.dart';
 import 'package:fixit_pro/mobile/mobile_app.dart';
 
 Widget _mobileApp(AuthSession session) {
   return ProviderScope(
     overrides: [
-      // Fake session, so the test never needs Firebase.
+      // Fake session and profile, so the test never needs Firebase.
       sessionProvider.overrideWith((ref) => Stream.value(session)),
+      providerBookingsProvider.overrideWith((ref) => Stream.value(<Booking>[])),
+      userProfileProvider.overrideWith(
+        (ref) => Stream<UserProfile?>.value(null),
+      ),
+      serviceCategoriesProvider.overrideWith(
+        (ref) => Stream<List<ServiceCategory>>.value(const []),
+      ),
+      providerProfileProvider.overrideWith(
+        (ref) => Stream<ProviderProfile?>.value(
+          const ProviderProfile(providerId: 'u2'),
+        ),
+      ),
     ],
     child: const MobileApp(),
   );
@@ -96,7 +115,15 @@ void main() {
 
   testWidgets('Admin app starts and shows the admin home screen',
       (tester) async {
-    await tester.pumpWidget(const AdminApp());
-    expect(find.text('FixIt Pro Admin'), findsWidgets);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sessionProvider.overrideWith((ref) => Stream.value(AuthSession.signedOut)),
+            ],
+            child: const AdminApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('FixIt Pro Admin'), findsWidgets);
   });
 }

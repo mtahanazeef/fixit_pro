@@ -1,10 +1,71 @@
 rules_version = '2';
 
-// FixIt Pro – Storage rules (Phase 2: deny everything).
-// Real per-user rules for profile images, booking photos and
-// verification documents are added in later phases.
+// FixIt Pro – Storage rules.
+// Default is deny. Booking photos and verification documents get their own
+// rules in later phases.
 service firebase.storage {
   match /b/{bucket}/o {
+
+    // Profile photos: one file per user, at profile_images/<uid>/avatar.jpg
+    match /profile_images/{uid}/{fileName} {
+      // Profile photos are shown to other signed-in users (providers,
+      // customers, admins), so any signed-in user may read them.
+      allow read: if request.auth != null;
+
+      // Only the owner may upload, only to the fixed file name, only an
+      // image, and only up to 2 MB.
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && fileName == 'avatar.jpg'
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Verification documents (CNIC, certificate): private. Only the owning
+    // provider may upload; only the owner and admins may read.
+    match /verification_documents/{uid}/{fileName} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid
+            || ('role' in request.auth.token
+                && request.auth.token.role == 'admin'));
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && 'role' in request.auth.token
+        && request.auth.token.role == 'provider'
+        && fileName in ['cnic_front.jpg', 'cnic_back.jpg', 'certificate.jpg']
+        && request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Photos of the problem, attached to a booking. The customer uploads
+    // before the booking exists (the app picks the booking id first), so the
+    // folder is owned by the customer's uid. The booking's provider may read
+    // them once the booking exists and names them as customer and provider.
+    match /booking_images/{customerId}/{bookingId}/{fileName} {
+      allow read: if request.auth != null
+        && (request.auth.uid == customerId
+            || ('role' in request.auth.token
+                && request.auth.token.role == 'admin')
+            || (firestore.exists(/databases/(default)/documents/bookings/$(bookingId))
+                && firestore.get(/databases/(default)/documents/bookings/$(bookingId)).data.customerId == customerId
+                && firestore.get(/databases/(default)/documents/bookings/$(bookingId)).data.providerId == request.auth.uid));
+
+      allow create, update: if request.auth != null
+        && request.auth.uid == customerId
+        && 'role' in request.auth.token
+        && request.auth.token.role == 'customer'
+        && fileName.matches('[1-4][.]jpg')
+        && request.resource.size < 3 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp)');
+
+      allow delete: if request.auth != null && request.auth.uid == customerId;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

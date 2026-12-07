@@ -19,11 +19,195 @@ service cloud.firestore {
       return signedIn() && request.auth.token.get('role', '') == 'admin';
     }
 
-    // Created only by the registerAccount function. Clients cannot create
-    // or delete users. Profile editing is opened in Phase 4.
+    // A profile photo URL must point at this user's own avatar in Storage
+    // (…/v0/b/<bucket>/o/profile_images%2F<uid>%2Favatar.jpg?…), or be null.
+    function validAvatar(uid, url) {
+      return url == null || (
+        url is string
+        && url.size() < 2048
+        && url.matches(
+          '^https?://[^/]+/v0/b/[^/]+/o/profile_images%2F' + uid +
+          '%2Favatar[.]jpg.*$')
+      );
+    }
+
+    // Rules for the editable profile fields after an update.
+    function validProfile(uid, data) {
+      return data.fullName is string
+        && data.fullName.size() >= 2
+        && data.fullName.size() <= 60
+        && data.phone is string
+        && data.phone.matches('^[+]?[0-9]{10,15}$')
+        && validAvatar(uid, data.profileImage)
+        && data.updatedAt == request.time;
+    }
+
+    // Created only by the register_account function. Clients cannot create
+    // or delete users. An owner may change ONLY fullName, phone and
+    // profileImage. Role, email, isActive and uid can never be edited here.
     match /users/{uid} {
       allow read: if isOwner(uid) || isAdmin();
-      allow create, update, delete: if false;
+      allow create, delete: if false;
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['fullName', 'phone', 'profileImage', 'updatedAt'])
+        && validProfile(uid, request.resource.data);
+    }
+
+    // ---- Phase 5: provider profiles and verification ----------------------
+
+    function isProvider() {
+      return signedIn() && request.auth.token.get('role', '') == 'provider';
+    }
+
+    // Sizes only: Firestore rules cannot loop over list items, so the
+    // submit_verification function checks every item before submission.
+    function validProviderFields(uid, data) {
+      return data.description is string
+        && data.description.size() <= 500
+        && data.experienceYears is int
+        && data.experienceYears >= 0
+        && data.experienceYears <= 60
+        && data.skills is list && data.skills.size() <= 15
+        && data.serviceAreas is list && data.serviceAreas.size() <= 10
+        && data.categoryIds is list && data.categoryIds.size() <= 10
+        && data.verificationDocuments is list
+        && data.verificationDocuments.size() <= 3
+        && data.verificationDocuments.hasOnly([
+             'verification_documents/' + uid + '/cnic_front.jpg',
+             'verification_documents/' + uid + '/cnic_back.jpg',
+             'verification_documents/' + uid + '/certificate.jpg'])
+        && (!('isAvailable' in data) || data.isAvailable is bool)
+        && data.updatedAt == request.time;
+    }
+
+    // Categories are managed by an admin script / function, never by clients.
+    match /categories/{categoryId} {
+      allow read: if signedIn()
+        && (resource.data.isActive == true || isAdmin());
+      allow write: if false;
+    }
+
+    // Created by register_account. A provider may edit ONLY the profile
+    // fields below, and never verificationStatus (functions set that).
+    //  * not while the profile is under review ("submitted")
+    //  * documents and categories only while pending or rejected
+    match /providers/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, delete: if false;
+      allow update: if isOwner(uid) && isProvider()
+        && resource.data.verificationStatus != 'submitted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+             'description', 'experienceYears', 'skills', 'serviceAreas',
+             'categoryIds', 'verificationDocuments', 'isAvailable',
+             'updatedAt'])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['categoryIds', 'verificationDocuments'])
+          || resource.data.verificationStatus in ['pending', 'rejected'])
+        && validProviderFields(uid, request.resource.data);
+    }
+
+    // ---- Phase 6: public provider listings ---------------------------------
+
+    // A safe copy of each APPROVED provider (name, photo, skills, rating).
+    // Created and removed by Cloud Functions only, so private provider data
+    // never has to be shared. Any signed-in user may browse it.
+    match /provider_listings/{uid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // ---- Phase 7: bookings ---------------------------------------------------
+
+    function isBookingParty(booking) {
+      return signedIn()
+        && (booking.customerId == request.auth.uid
+            || booking.providerId == request.auth.uid);
+    }
+
+    // Created, cancelled and answered ONLY by Cloud Functions, which check
+    // every status change (see functions/booking_state.py). Clients can read
+    // their own bookings and nothing else, and can never write.
+    match /bookings/{bookingId} {
+      allow read: if isBookingParty(resource.data) || isAdmin();
+      allow write: if false;
+
+      // The history of status changes (used by the timeline in Phase 9).
+      match /events/{eventId} {
+        allow read: if isAdmin()
+          || isBookingParty(
+               get(/databases/$(database)/documents/bookings/$(bookingId)).data);
+        allow write: if false;
+      }
+    }
+
+    // ---- Phase 8: quotations -------------------------------------------------
+
+    // Created and answered ONLY by Cloud Functions (submit_quotation and
+    // respond_to_quotation), in a transaction with the booking. The customer
+    // and the provider of the booking can read it. Nobody can write.
+    match /quotations/{quotationId} {
+      allow read: if isBookingParty(resource.data) || isAdmin();
+      allow write: if false;
+    }
+
+    // ---- Phase 11: chat and notifications -------------------------------------
+
+    // One chat per booking. Created and filled ONLY by the send_message
+    // function. Who may read is decided by the BOOKING (its customer and
+    // provider), so the app can open a chat that has no messages yet. Admins
+    // can read to handle complaints. Nobody can write.
+    match /chats/{bookingId} {
+      allow read: if isAdmin()
+        || isBookingParty(
+             get(/databases/$(database)/documents/bookings/$(bookingId)).data);
+      allow write: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAdmin()
+          || isBookingParty(
+               get(/databases/$(database)/documents/bookings/$(bookingId)).data);
+        allow write: if false;
+      }
+    }
+
+    // In-app notifications, created by functions only. The owner can read
+    // them and flip `isRead`; nothing else can change and nothing is created
+    // or deleted from the app.
+    match /notifications/{uid}/items/{itemId} {
+      allow read: if isOwner(uid);
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['isRead'])
+        && request.resource.data.isRead is bool;
+      allow create, delete: if false;
+    }
+
+    // `device_tokens` (push tokens) has no rule on purpose: only the Admin
+    // SDK in Cloud Functions touches it, and everything else is denied.
+
+    // Written by functions only. Admins can read the log.
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // ---- Phase 14: reviews and complaints -----------------------------------
+
+    // Ratings are public to signed-in users (only a first name is stored).
+    // Created by the submit_review function after it checks the job is done.
+    match /reviews/{reviewId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // A complaint is private: the person who filed it and admins can read it.
+    // The person it is about cannot. Only functions write it.
+    match /complaints/{complaintId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.reporterId == request.auth.uid);
+      allow write: if false;
     }
 
     // Everything else stays closed until its feature is built.
